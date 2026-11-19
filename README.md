@@ -86,3 +86,11 @@ Deliverables:
 
 - Store each buy and sell transaction in the investments table
 - Display current holdings and the user’s complete trade history
+
+## Checkpoint 6
+
+Deliverables:
+
+- Search markets by name
+- Filter markets by value and trend
+- Link Home, Search, Market, Portfolio, Trade History, Wallet, and Profile pages
