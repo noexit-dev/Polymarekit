@@ -53,4 +53,4 @@ printf 'Preparing database and static assets...\n'
 npm run build:css
 
 printf 'Starting Polymarekit at http://127.0.0.1:8000/\n'
-exec .venv/bin/python manage.py runserver 127.0.0.1:8000
+exec .venv/bin/python manage.py runserver --insecure 127.0.0.1:8000
