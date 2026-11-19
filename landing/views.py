@@ -9,7 +9,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.text import slugify
 
-from .forms import DeleteAccountForm, MarketActionForm, ProfileForm, WalletForm
+from .forms import DeleteAccountForm, MarketActionForm, MarketSearchForm, ProfileForm, WalletForm
 from .models import CURRENCIES, MAX_FUNDS, Investment, Market, MarketPosition, ProfileWallet
 
 MARKET_LIFETIME = 60 * 60
@@ -25,16 +25,29 @@ MARKET_SEEDS = (
     ("Pasture", "Will Clover Field open a new pasture this month?"),
     ("Breeding", "Will the next foal season set a local record?"),
     ("Stable life", "Will horses spend more time napping this week?"),
+    ("Racing", "Will Team Trot win the Spring Derby?"),
+    ("Racing", "Will Silver Mane finish in the top three?"),
+    ("Training", "Will the jumping team clear every fence?"),
+    ("Supplies", "Will carrot prices fall this month?"),
+    ("Supplies", "Will apple demand exceed hay demand?"),
+    ("Weather", "Will rain cancel the weekend race?"),
+    ("Weather", "Will summer bring a record heat wave?"),
+    ("Pasture", "Will Clover Field grow taller grass this spring?"),
+    ("Breeding", "Will a spotted foal be born this week?"),
+    ("Stable life", "Will the stable install new horseshoes by Friday?"),
+    ("Training", "Will a pony complete the endurance course?"),
 )
 
 
 def ensure_markets():
     from datetime import timedelta
-    from random import randint
+    from random import randint, sample
 
     now = timezone.now()
 
-    for category, name in MARKET_SEEDS:
+    existing = set(Market.objects.values_list("slug", flat=True))
+    available = [(category, name) for category, name in MARKET_SEEDS if slugify(name) not in existing]
+    for category, name in sample(available, min(len(available), max(0, 7 - len(existing)))):
         slug = slugify(name)
         Market.objects.get_or_create(
             slug=slug,
@@ -63,10 +76,11 @@ def refresh_market(market):
                 for position in positions:
                     if winning:
                         wallet, _ = ProfileWallet.objects.get_or_create(user=position.user)
+                        payout = position.amount * FIXED_PAYOUT_MULTIPLIER
                         setattr(
                             wallet,
                             position.currency,
-                            getattr(wallet, position.currency) + position.amount * FIXED_PAYOUT_MULTIPLIER,
+                            min(MAX_FUNDS, getattr(wallet, position.currency) + payout),
                         )
                         wallet.save(update_fields=[position.currency])
                     position.delete()
@@ -94,7 +108,21 @@ def home(request):
 
 
 def markets(request):
-    return render(request, "landing/markets.html", {"markets": current_markets()})
+    current_markets()
+    form = MarketSearchForm(request.GET)
+    results = Market.objects.all()
+    if form.is_valid():
+        data = form.cleaned_data
+        results = results.filter(name__icontains=data["q"])
+        if data["min_value"] is not None:
+            results = results.filter(current_value__gte=data["min_value"])
+        if data["max_value"] is not None:
+            results = results.filter(current_value__lte=data["max_value"])
+        if data["trend"]:
+            results = results.filter(trend_direction=data["trend"])
+    else:
+        results = results.none()
+    return render(request, "landing/markets.html", {"markets": results, "form": form})
 
 
 @transaction.atomic
@@ -114,18 +142,21 @@ def market_detail(request, slug):
             if amount > balance:
                 form.add_error("amount", f"You only have {balance} {currency}.")
             else:
-                setattr(wallet, currency, balance - amount)
-                wallet.save(update_fields=[currency])
                 position, _ = MarketPosition.objects.get_or_create(
                     user=request.user, market=market, currency=currency,
                     defaults={"amount": 0},
                 )
-                position.amount += amount
-                position.save(update_fields=["amount"])
-                Investment.objects.create(profile=wallet, market=market, amount=amount,
-                                          currency=currency, transaction_type="buy")
-                messages.success(request, f"Bought {amount} {currency} of {market.name}.")
-                return redirect(market.get_absolute_url())
+                if position.amount > MAX_FUNDS - amount:
+                    form.add_error("amount", "This purchase exceeds the market position's storage limit.")
+                else:
+                    setattr(wallet, currency, balance - amount)
+                    wallet.save(update_fields=[currency])
+                    position.amount += amount
+                    position.save(update_fields=["amount"])
+                    Investment.objects.create(profile=wallet, market=market, amount=amount,
+                                              currency=currency, transaction_type="buy")
+                    messages.success(request, f"Bought {amount} {currency} of {market.name}.")
+                    return redirect(market.get_absolute_url())
         elif action == "sell":
             position = MarketPosition.objects.filter(
                 user=request.user, market=market, currency=currency,

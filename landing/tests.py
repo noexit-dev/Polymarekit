@@ -227,6 +227,30 @@ class InvestmentTests(TestCase):
         self.assertEqual(self.wallet.carrots, 100)
         self.assertFalse(MarketPosition.objects.exists())
 
+    def test_home_settles_winning_position_at_sqlite_limit(self):
+        self.wallet.carrots = MAX_FUNDS
+        self.wallet.save(update_fields=["carrots"])
+        self.assertEqual(self.trade("buy", MAX_FUNDS).status_code, 302)
+        self.market.expires_at = timezone.now() - timezone.timedelta(seconds=1)
+        self.market.save(update_fields=["expires_at"])
+        self.client.logout()
+
+        self.assertEqual(self.client.get(reverse("home")).status_code, 200)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.carrots, MAX_FUNDS)
+        self.assertFalse(MarketPosition.objects.filter(market=self.market).exists())
+
+    def test_buy_cannot_overflow_existing_position(self):
+        MarketPosition.objects.create(
+            user=self.user, market=self.market, currency="carrots", amount=MAX_FUNDS - 1,
+        )
+        self.assertEqual(self.trade("buy", 1).status_code, 302)
+        response = self.trade("buy", 1)
+        self.assertContains(response, "This purchase exceeds the market position")
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.carrots, 99)
+        self.assertEqual(MarketPosition.objects.get(user=self.user).amount, MAX_FUNDS)
+
     def test_pages_are_private_and_empty_for_other_accounts(self):
         self.trade("buy", 10)
         other = get_user_model().objects.create_user("other-investor")
@@ -250,3 +274,73 @@ class InvestmentTests(TestCase):
         self.assertContains(self.client.get(reverse("trade_history")), "Portfolio market")
         self.user.delete()
         self.assertFalse(Investment.objects.exists())
+
+
+class MarketSearchTests(TestCase):
+    def setUp(self):
+        from .views import ensure_markets
+
+        ensure_markets()
+        Market.objects.all().update(current_value=30, trend_direction="down")
+        self.market = Market.objects.first()
+        self.market.name = "Clover carrot market"
+        self.market.current_value = 70
+        self.market.trend_direction = "up"
+        self.market.save()
+
+    def test_search_filters_combine_and_include_boundaries(self):
+        response = self.client.get(reverse("markets"), {
+            "q": "  CARROT  ", "min_value": 70, "max_value": 70, "trend": "up",
+        })
+        self.assertEqual(list(response.context["markets"]), [self.market])
+        self.assertContains(response, self.market.get_absolute_url())
+        self.assertContains(response, 'value="  CARROT  "')
+        for params in ({"q": "no such market"}, {"min_value": 71},
+                       {"q": "carrot", "trend": "down"}):
+            with self.subTest(params=params):
+                response = self.client.get(reverse("markets"), params)
+                self.assertContains(response, "No markets match your search")
+        self.assertEqual(len(self.client.get(reverse("markets")).context["markets"]), 7)
+        self.assertEqual(len(self.client.get(reverse("markets"), {"max_value": 30}).context["markets"]), 6)
+        self.assertEqual(len(self.client.get(reverse("markets"), {"trend": "down"}).context["markets"]), 6)
+
+    def test_invalid_filters_show_errors(self):
+        for params in ({"min_value": "abc"}, {"min_value": -1}, {"max_value": 101},
+                       {"max_value": "1.5"}, {"trend": "sideways"},
+                       {"min_value": 80, "max_value": 20}):
+            with self.subTest(params=params):
+                response = self.client.get(reverse("markets"), params)
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.context["form"].errors)
+                self.assertFalse(response.context["markets"].exists())
+
+    def test_filters_use_refreshed_values(self):
+        from unittest.mock import patch
+
+        self.market.expires_at = timezone.now() - timezone.timedelta(seconds=1)
+        self.market.save(update_fields=["expires_at"])
+        with patch("random.randint", side_effect=[25, 5, 0]):
+            response = self.client.get(reverse("markets"), {"q": "Clover carrot market", "max_value": 30, "trend": "down"})
+        self.assertEqual(list(response.context["markets"]), [self.market])
+
+    def test_navigation_links(self):
+        response = self.client.get(reverse("markets"))
+        for name in ("home", "markets", "portfolio", "trade_history", "wallet", "profile"):
+            self.assertContains(response, f'href="{reverse(name)}"')
+
+
+class MarketGenerationTests(TestCase):
+    def test_random_subset_is_persisted_and_existing_markets_preserved(self):
+        from unittest.mock import patch
+        from .views import MARKET_SEEDS, ensure_markets
+
+        chosen = list(MARKET_SEEDS[-7:])
+        with patch("random.sample", return_value=chosen) as sample:
+            ensure_markets()
+        sample.assert_called_once_with(list(MARKET_SEEDS), 7)
+        self.assertEqual(set(Market.objects.values_list("name", flat=True)), {name for _, name in chosen})
+        before = list(Market.objects.values())
+        ensure_markets()
+        self.assertEqual(list(Market.objects.values()), before)
+        self.assertTrue(all(20 <= m.current_value <= 85 and m.trend_direction in ("up", "down")
+                            for m in Market.objects.all()))

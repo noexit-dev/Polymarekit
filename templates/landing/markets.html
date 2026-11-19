@@ -1,11 +1,17 @@
 {% extends "base.html" %}
 
-{% block title %}Markets | Polymarekit{% endblock %}
+{% block title %}Search markets | Polymarekit{% endblock %}
 
 {% block content %}
 <main class="mx-auto max-w-7xl px-6 py-16 lg:px-8">
   <p class="text-sm font-bold uppercase tracking-[0.2em] text-indigo-600">Horse markets</p>
-  <h1 class="mt-2 text-4xl font-black tracking-tight text-slate-950">All markets</h1>
+  <h1 class="mt-2 text-4xl font-black tracking-tight text-slate-950">Search markets</h1>
+  <form method="get" action="{% url 'markets' %}" class="account-form">
+    {{ form.as_p }}
+    <button type="submit" class="button">Search markets</button>
+    <a href="{% url 'markets' %}" class="ml-2 text-indigo-700 underline">Clear filters</a>
+  </form>
+  {% if form.is_valid %}<p class="mt-6" role="status">{{ markets|length }} market{{ markets|length|pluralize }} found.</p>{% endif %}
   <div class="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
     {% for market in markets %}
       <a href="{{ market.get_absolute_url }}" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg">
@@ -19,7 +25,7 @@
         <p class="mt-4 text-3xl font-black">{{ market.current_value }}%</p>
       </a>
     {% empty %}
-      <p>No markets are available yet.</p>
+      <p>No markets match your search. Adjust or clear the filters above.</p>
     {% endfor %}
   </div>
 </main>
