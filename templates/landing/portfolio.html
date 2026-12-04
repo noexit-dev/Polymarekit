@@ -12,11 +12,11 @@
       <thead><tr><th scope="col" class="p-3">Market</th><th scope="col" class="p-3">Currency</th><th scope="col" class="p-3">Stake / sale value</th><th scope="col" class="p-3">Market probability</th><th scope="col" class="p-3">Estimated payout</th></tr></thead>
       <tbody>
         {% for position in positions %}
-        <tr class="border-t border-slate-200"><td class="p-3"><a class="text-indigo-700 underline" href="{{ position.market.get_absolute_url }}">{{ position.market.name }}</a></td><td class="p-3">{{ position.get_currency_display|capfirst }}</td><td class="p-3">{{ position.amount }}</td><td class="p-3">{{ position.market.current_value }}%</td><td class="p-3">{{ position.estimated_value|floatformat:2 }}</td></tr>
-        {% empty %}<tr><td colspan="5" class="p-3">You have no open holdings. <a class="text-indigo-700 underline" href="{% url 'markets' %}">Browse markets</a> to invest.</td></tr>{% endfor %}
+        <tr class="border-t border-slate-200"><td class="p-3"><a class="text-emerald-700 underline" href="{{ position.market.get_absolute_url }}">{{ position.market.name }}</a></td><td class="p-3">{{ position.get_currency_display|capfirst }}</td><td class="p-3">{{ position.amount }}</td><td class="p-3">{{ position.market.current_value }}%</td><td class="p-3">{{ position.estimated_value|floatformat:2 }}</td></tr>
+        {% empty %}<tr><td colspan="5" class="p-3">You have no open holdings. <a class="text-emerald-700 underline" href="{% url 'markets' %}">Browse markets</a> to invest.</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>
-  <a class="mt-5 inline-block text-indigo-700 underline" href="{% url 'trade_history' %}">View trade history</a>
+  <a class="mt-5 inline-block text-emerald-700 underline" href="{% url 'trade_history' %}">View trade history</a>
 </main>
 {% endblock %}

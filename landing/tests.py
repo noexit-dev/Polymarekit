@@ -6,6 +6,29 @@ from django.utils import timezone
 from .models import MAX_FUNDS, Market, MarketPosition, ProfileWallet
 
 
+class SiteNavigationTests(TestCase):
+    def test_about_is_public_and_linked_from_shared_pages(self):
+        about_url = reverse("about")
+        response = self.client.get(about_url)
+        self.assertContains(response, "<h1", count=1)
+        self.assertContains(response, "About Us | Polymarekit")
+        self.assertContains(response, "Our mission")
+        self.assertContains(response, f'href="{reverse("markets")}"')
+
+        user = get_user_model().objects.create_user("clover")
+        ProfileWallet.objects.create(user=user)
+        public_pages = ("home", "markets", "login", "signup")
+        account_pages = ("profile", "wallet", "portfolio", "trade_history", "delete_account")
+        for signed_in, pages in ((False, public_pages), (True, account_pages)):
+            if signed_in:
+                self.client.force_login(user)
+            urls = [reverse(name) for name in pages]
+            urls.append(Market.objects.first().get_absolute_url() if signed_in else about_url)
+            for url in urls:
+                with self.subTest(url=url):
+                    self.assertContains(self.client.get(url), f'href="{about_url}"', count=2)
+
+
 class AccountTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("thunder", password="Stable-pass-408!")

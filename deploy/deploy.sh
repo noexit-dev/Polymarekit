@@ -59,6 +59,7 @@ printf 'Copying application to %s...\n' "$HOST"
     --exclude '.git/' \
     --exclude '.venv/' \
     --exclude 'node_modules/' \
+    --exclude '*.pem' \
     --exclude '__pycache__/' \
     --exclude 'db.sqlite3' \
     --exclude 'deployment.env' \
@@ -82,6 +83,7 @@ printf 'Installing dependencies and restarting service...\n'
     sudo systemctl restart ${APP_NAME}.service && \
     sudo systemctl is-active --quiet ${APP_NAME}.service && \
     curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8000/api/health && \
+    curl --fail --silent --show-error --max-time 10 http://127.0.0.1/static/css/styles.css | cmp static/css/styles.css - && \
     sudo ss -ltnp | grep -E ':80 |:8000 '"
 
 printf 'Checking deployment health...\n'

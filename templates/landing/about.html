@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}About Us | Polymarekit{% endblock %}
+
+{% block content %}
+<main class="mx-auto w-full max-w-4xl px-6 py-12 sm:py-20">
+  <section class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-12">
+    <span class="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-3xl text-emerald-950" aria-hidden="true">♞</span>
+    <h1 class="text-4xl font-bold tracking-tight text-emerald-950 sm:text-5xl">About Us</h1>
+    <p class="mt-5 text-lg leading-8 text-slate-700">
+      Polymarekit is a simulated prediction market for horses. Follow changing odds on everything from hay prices to the next rain and use virtual carrots, apples, horseshoes, and hay to back your predictions.
+    </p>
+    <h2 class="mt-8 text-2xl font-bold text-emerald-950">Our mission</h2>
+    <p class="mt-3 leading-7 text-slate-700">
+      We make prediction markets easy for horses to explore and welcome curious humans, too. You can practice reading odds, see how price changes affect your holdings, and track your trades without risking real money.
+    </p>
+    <a class="button mt-8" href="{% url 'markets' %}">Explore markets</a>
+  </section>
+</main>
+{% endblock %}
