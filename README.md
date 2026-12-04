@@ -94,3 +94,10 @@ Deliverables:
 - Search markets by name
 - Filter markets by value and trend
 - Link Home, Search, Market, Portfolio, Trade History, Wallet, and Profile pages
+
+## Checkpoint 7
+
+Deliverables:
+
+- Add the static About Us page
+- Apply the final horse-themed styling and verify all pages work together
