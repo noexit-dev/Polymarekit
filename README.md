@@ -41,6 +41,14 @@ curl -i http://127.0.0.1/api/health
 
 The EC2 security group must allow inbound **TCP 80** from your IP (or `0.0.0.0/0` for a public demo). The server must have a public IPv4 address, and the browser URL must be `http://<PUBLIC-IP>/`, not HTTPS. If the local curl succeeds but the browser times out, the security group or an EC2/network firewall is blocking port 80. If local curl fails, inspect the service and nginx logs above.
 
+## Running Automated Tests
+
+To run automated tests, navigate to the project directory and use the following command:
+
+```bash
+python manage.py test
+```
+
 ## Checkpoint 1:
 
 Deliverables:
